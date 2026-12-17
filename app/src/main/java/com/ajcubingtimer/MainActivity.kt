@@ -52,6 +52,18 @@ private fun AJTimerApp() {
             }.getOrDefault(emptyList())
         )
     }
+    var archivedSolves by remember {
+        mutableStateOf(
+            runCatching {
+                val arr = JSONArray(prefs.getString("archivedSolves", "[]"))
+                List(arr.length()) { i ->
+                    val o = arr.getJSONObject(i)
+                    Solve(o.getLong("ms"), o.getString("scramble"), o.getLong("date"), o.optBoolean("plusTwo", false))
+                }
+            }.getOrDefault(emptyList())
+        )
+    }
+    var showArchived by remember { mutableStateOf(false) }
     var scramble by remember { mutableStateOf(newScramble()) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var running by remember { mutableStateOf(false) }
@@ -165,31 +177,58 @@ private fun AJTimerApp() {
                 StatCell("AO5", currentAo5?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
                 StatCell("AO12", currentAo12?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("SOLVE HISTORY", color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Spacer(Modifier.weight(1f))
-                Text("${solves.size} solves", color = Gray, fontSize = 11.sp)
+            val sessionMean = solves.filter { it.ms >= 0L }.map { effectiveMs(it) }
+                .takeIf { it.isNotEmpty() }?.average()?.toLong()
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCell("SESSION MEAN", sessionMean?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+                StatCell("TOTAL SOLVES", solves.size.toString(), fg, Gray, Modifier.weight(1f))
             }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 210.dp)) {
-                items(solves.take(30)) { solve ->
+            Spacer(Modifier.height(14.dp))
+            val visibleSolves = if (showArchived) archivedSolves else solves
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (showArchived) "ARCHIVED SOLVES" else "SOLVE HISTORY", color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.weight(1f))
+                Text(if (showArchived) "ACTIVE" else "ARCHIVE", color = fg, fontSize = 11.sp,
+                    modifier = Modifier.clickable { showArchived = !showArchived }.padding(8.dp))
+                Text("${visibleSolves.size}", color = Gray, fontSize = 11.sp)
+            }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
+                items(visibleSolves.take(30)) { solve ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(if (solve.ms < 0) "DNF" else formatTime(effectiveMs(solve)) + if (solve.plusTwo) " (+2)" else "",
                             color = fg, fontFamily = FontFamily.Monospace, fontSize = 16.sp)
                         Spacer(Modifier.weight(1f))
-                        if (solve.ms >= 0L) {
+                        if (!showArchived && solve.ms >= 0L) {
                             Text(if (solve.plusTwo) "UNDO +2" else "+2", color = fg, fontSize = 11.sp,
                                 modifier = Modifier.clickable {
                                     solves = solves.map { if (it.date == solve.date) it.copy(plusTwo = !it.plusTwo) else it }
                                     persistSolves(prefs, solves)
-                                }.padding(horizontal = 8.dp, vertical = 6.dp))
+                                }.padding(horizontal = 6.dp, vertical = 6.dp))
                         }
+                        Text(if (showArchived) "RESTORE" else "ARCHIVE", color = fg, fontSize = 10.sp,
+                            modifier = Modifier.clickable {
+                                if (showArchived) {
+                                    archivedSolves = archivedSolves.filterNot { it.date == solve.date }
+                                    solves = listOf(solve) + solves
+                                } else {
+                                    solves = solves.filterNot { it.date == solve.date }
+                                    archivedSolves = listOf(solve) + archivedSolves
+                                }
+                                persistSolves(prefs, solves)
+                                persistArchivedSolves(prefs, archivedSolves)
+                            }.padding(horizontal = 6.dp, vertical = 6.dp))
                         Text("×", color = Gray, fontSize = 20.sp,
                             modifier = Modifier.clickable {
-                                solves = solves.filterNot { it.date == solve.date }
-                                persistSolves(prefs, solves)
-                            }.padding(horizontal = 8.dp))
+                                if (showArchived) {
+                                    archivedSolves = archivedSolves.filterNot { it.date == solve.date }
+                                    persistArchivedSolves(prefs, archivedSolves)
+                                } else {
+                                    solves = solves.filterNot { it.date == solve.date }
+                                    persistSolves(prefs, solves)
+                                }
+                            }.padding(horizontal = 6.dp))
                     }
                     HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
@@ -206,6 +245,14 @@ private fun persistSolves(prefs: android.content.SharedPreferences, solves: List
         arr.put(JSONObject().put("ms", it.ms).put("scramble", it.scramble).put("date", it.date).put("plusTwo", it.plusTwo))
     }
     prefs.edit().putString("solves", arr.toString()).apply()
+}
+
+private fun persistArchivedSolves(prefs: android.content.SharedPreferences, solves: List<Solve>) {
+    val arr = JSONArray()
+    solves.forEach {
+        arr.put(JSONObject().put("ms", it.ms).put("scramble", it.scramble).put("date", it.date).put("plusTwo", it.plusTwo))
+    }
+    prefs.edit().putString("archivedSolves", arr.toString()).apply()
 }
 
 @Composable
