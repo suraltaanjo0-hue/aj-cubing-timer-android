@@ -80,7 +80,7 @@ private fun AJTimerApp() {
     var scrambleHistory by remember { mutableStateOf(prefs.getString("scrambleHistory", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(10)) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var running by remember { mutableStateOf(false) }
-    var startedAt by remember { mutableLongStateOf(0L) }
+    var startedAtNanos by remember { mutableLongStateOf(0L) }
     var inspection by remember { mutableStateOf(false) }
     var inspectSeconds by remember { mutableIntStateOf(15) }
     var showSettings by remember { mutableStateOf(false) }
@@ -101,20 +101,22 @@ private fun AJTimerApp() {
 
     LaunchedEffect(running, inspection) {
         while (running || inspection) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (running) elapsed = now - startedAt
-            if (inspection) {
-                val left = 15 - ((now - startedAt) / 1000).toInt()
-                inspectSeconds = left.coerceAtLeast(0)
-                if (left <= 0) {
-                    inspection = false
-                    val saved = Solve(-1L, scramble, System.currentTimeMillis())
-                    solves = listOf(saved) + solves
-                    persistSolves(prefs, solves)
-                    scramble = newScramble()
+            withFrameNanos {
+                val nowNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                val elapsedNanos = (nowNanos - startedAtNanos).coerceAtLeast(0L)
+                if (running) elapsed = elapsedNanos / 1_000_000L
+                if (inspection) {
+                    val left = 15 - (elapsedNanos / 1_000_000_000L).toInt()
+                    inspectSeconds = left.coerceAtLeast(0)
+                    if (left <= 0) {
+                        inspection = false
+                        val saved = Solve(-1L, scramble, System.currentTimeMillis())
+                        solves = listOf(saved) + solves
+                        persistSolves(prefs, solves)
+                        scramble = newScramble()
+                    }
                 }
             }
-            withFrameNanos { }
         }
     }
 
@@ -190,18 +192,18 @@ private fun AJTimerApp() {
                 Modifier.fillMaxWidth().weight(1f)
                     .clickable {
                         if (running) {
-                            elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
+                            elapsed = (android.os.SystemClock.elapsedRealtimeNanos() - startedAtNanos).coerceAtLeast(0L) / 1_000_000L
                             running = false
                             solves = listOf(Solve(elapsed, scramble, System.currentTimeMillis())) + solves
                             persistSolves(prefs, solves)
                             scramble = newScramble()
                         } else if (inspection) {
                             inspection = false
-                            startedAt = android.os.SystemClock.elapsedRealtime()
+                            startedAtNanos = android.os.SystemClock.elapsedRealtimeNanos()
                             running = true
                         } else {
                             inspectSeconds = 15
-                            startedAt = android.os.SystemClock.elapsedRealtime()
+                            startedAtNanos = android.os.SystemClock.elapsedRealtimeNanos()
                             inspection = true
                         }
                     },
