@@ -1,8 +1,6 @@
 package com.ajcubingtimer
 
 import android.os.Bundle
-import android.content.ClipData
-import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -138,7 +136,7 @@ private fun AJTimerApp() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("◇  AJ CUBING TIMER", color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("◇  AJ CUBING TIMER", color = fg, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 Spacer(Modifier.weight(1f))
                 Text("SETTINGS", color = fg, fontSize = 11.sp,
                     modifier = Modifier.clickable { showSettings = !showSettings }.padding(8.dp))
@@ -203,8 +201,9 @@ private fun AJTimerApp() {
                             startedAt = android.os.SystemClock.elapsedRealtime()
                             running = true
                         } else {
+                            inspectSeconds = 15
                             startedAt = android.os.SystemClock.elapsedRealtime()
-                            running = true
+                            inspection = true
                         }
                     },
                 contentAlignment = Alignment.Center
@@ -225,19 +224,23 @@ private fun AJTimerApp() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = {
                     if (!running && !inspection) {
+                        inspectSeconds = 15
                         startedAt = android.os.SystemClock.elapsedRealtime()
                         inspection = true
                     }
-                }, modifier = Modifier.weight(1f)) { Text("INSPECTION") }
+                }, modifier = Modifier.weight(1f)) {
+                    Text("INSPECTION", maxLines = 1, softWrap = false, fontSize = 12.sp)
+                }
                 OutlinedButton(onClick = {
-                    scrambleHistory = (listOf(scramble) + scrambleHistory).distinct().take(10)
-                    prefs.edit().putString("scrambleHistory", scrambleHistory.joinToString("\n")).apply()
-                    scramble = newScramble()
-                }, modifier = Modifier.weight(1f)) { Text("NEW SCRAMBLE") }
-                OutlinedButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("AJ Cubing scramble", scramble))
-                }, modifier = Modifier.weight(1f)) { Text("COPY") }
+                    if (!running && !inspection) {
+                        scrambleHistory = (listOf(scramble) + scrambleHistory).distinct().take(10)
+                        prefs.edit().putString("scrambleHistory", scrambleHistory.joinToString("\n")).apply()
+                        scramble = newScramble()
+                        elapsed = 0L
+                    }
+                }, modifier = Modifier.weight(1f)) {
+                    Text("NEW SCRAMBLE", maxLines = 1, softWrap = false, fontSize = 12.sp)
+                }
             }
             Spacer(Modifier.height(16.dp))
             val validTimes = solves.filter { it.ms >= 0L }.map { effectiveMs(it) }
