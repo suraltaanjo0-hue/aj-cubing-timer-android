@@ -130,7 +130,7 @@ private fun AJTimerApp() {
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(Modifier.fillMaxSize().background((if (dark) Black else White).copy(alpha = 0.18f)))
+                Box(Modifier.fillMaxSize().background((if (dark) Black else White).copy(alpha = 0.05f)))
             }
             Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
