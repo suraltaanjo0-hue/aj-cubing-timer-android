@@ -79,7 +79,7 @@ private fun AJTimerApp() {
     }
     var showArchived by remember { mutableStateOf(false) }
     var scramble by remember { mutableStateOf(newScramble()) }
-    var scrambleHistory by remember { mutableStateOf(prefs.getString("scrambleHistory", "").orEmpty().split("\\n").filter { it.isNotBlank() }.take(10)) }
+    var scrambleHistory by remember { mutableStateOf(prefs.getString("scrambleHistory", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(10)) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var running by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(0L) }
@@ -177,7 +177,7 @@ private fun AJTimerApp() {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
             if (scrambleHistory.isNotEmpty()) {
                 Text("RECENT SCRAMBLES", color = Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(scrambleHistory.take(3).joinToString("\\n"), color = fg.copy(alpha = 0.65f), fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3)
+                Text(scrambleHistory.take(3).joinToString("\n"), color = fg.copy(alpha = 0.65f), fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3)
             }
             Spacer(Modifier.height(24.dp))
             Box(
@@ -222,7 +222,7 @@ private fun AJTimerApp() {
                 }, modifier = Modifier.weight(1f)) { Text("INSPECTION") }
                 OutlinedButton(onClick = {
                     scrambleHistory = (listOf(scramble) + scrambleHistory).distinct().take(10)
-                    prefs.edit().putString("scrambleHistory", scrambleHistory.joinToString("\\n")).apply()
+                    prefs.edit().putString("scrambleHistory", scrambleHistory.joinToString("\n")).apply()
                     scramble = newScramble()
                 }, modifier = Modifier.weight(1f)) { Text("NEW SCRAMBLE") }
                 OutlinedButton(onClick = {
