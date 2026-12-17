@@ -78,6 +78,7 @@ private fun AJTimerApp() {
         )
     }
     var showArchived by remember { mutableStateOf(false) }
+    var showHistoryScreen by remember { mutableStateOf(false) }
     var scramble by remember { mutableStateOf(newScramble()) }
     var scrambleHistory by remember { mutableStateOf(prefs.getString("scrambleHistory", "").orEmpty().split("\n").filter { it.isNotBlank() }.take(10)) }
     var elapsed by remember { mutableLongStateOf(0L) }
@@ -171,6 +172,14 @@ private fun AJTimerApp() {
                         }.padding(8.dp))
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { showHistoryScreen = false }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (!showHistoryScreen) fg else fg.copy(alpha = 0.12f), contentColor = if (!showHistoryScreen) bg else fg)) { Text("TIMER") }
+                Button(onClick = { showHistoryScreen = true }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (showHistoryScreen) fg else fg.copy(alpha = 0.12f), contentColor = if (showHistoryScreen) bg else fg)) { Text("HISTORY") }
+            }
+            if (!showHistoryScreen) {
             Spacer(Modifier.height(28.dp))
             Text("3×3 SCRAMBLE", color = Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(scramble, color = fg, fontSize = 16.sp, textAlign = TextAlign.Center,
@@ -255,6 +264,8 @@ private fun AJTimerApp() {
                 StatCell("TOTAL SOLVES", solves.size.toString(), fg, Gray, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
+            } else {
+            Spacer(Modifier.height(20.dp))
             val visibleSolves = if (showArchived) archivedSolves else solves
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (showArchived) "ARCHIVED SOLVES" else "SOLVE HISTORY", color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -302,6 +313,7 @@ private fun AJTimerApp() {
                     }
                     HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
+            }
             }
             }
         }
