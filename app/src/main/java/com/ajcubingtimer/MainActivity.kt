@@ -1,6 +1,8 @@
 package com.ajcubingtimer
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +79,7 @@ private fun AJTimerApp() {
     }
     var showArchived by remember { mutableStateOf(false) }
     var scramble by remember { mutableStateOf(newScramble()) }
+    var scrambleHistory by remember { mutableStateOf(prefs.getString("scrambleHistory", "").orEmpty().split("\\n").filter { it.isNotBlank() }.take(10)) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var running by remember { mutableStateOf(false) }
     var startedAt by remember { mutableLongStateOf(0L) }
@@ -172,7 +175,11 @@ private fun AJTimerApp() {
             Text("3×3 SCRAMBLE", color = Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(scramble, color = fg, fontSize = 16.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-            Spacer(Modifier.height(34.dp))
+            if (scrambleHistory.isNotEmpty()) {
+                Text("RECENT SCRAMBLES", color = Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(scrambleHistory.take(3).joinToString("\\n"), color = fg.copy(alpha = 0.65f), fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3)
+            }
+            Spacer(Modifier.height(24.dp))
             Box(
                 Modifier.fillMaxWidth().weight(1f).background(bg, RoundedCornerShape(20.dp))
                     .clickable {
@@ -213,8 +220,15 @@ private fun AJTimerApp() {
                         inspection = true
                     }
                 }, modifier = Modifier.weight(1f)) { Text("INSPECTION") }
-                OutlinedButton(onClick = { scramble = newScramble() },
-                    modifier = Modifier.weight(1f)) { Text("NEW SCRAMBLE") }
+                OutlinedButton(onClick = {
+                    scrambleHistory = (listOf(scramble) + scrambleHistory).distinct().take(10)
+                    prefs.edit().putString("scrambleHistory", scrambleHistory.joinToString("\\n")).apply()
+                    scramble = newScramble()
+                }, modifier = Modifier.weight(1f)) { Text("NEW SCRAMBLE") }
+                OutlinedButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("AJ Cubing scramble", scramble))
+                }, modifier = Modifier.weight(1f)) { Text("COPY") }
             }
             Spacer(Modifier.height(16.dp))
             val validTimes = solves.filter { it.ms >= 0L }.map { effectiveMs(it) }
@@ -348,19 +362,15 @@ private fun formatTime(ms: Long): String {
 }
 
 private fun newScramble(): String {
-    val axes = listOf(
-        listOf("R", "L"),
-        listOf("U", "D"),
-        listOf("F", "B")
-    )
+    // Standard 3x3 face-turn notation with no consecutive turns of the same face.
+    // This is a move-sequence generator, not a WCA random-state generator.
+    val faces = listOf("R", "L", "U", "D", "F", "B")
     val suffixes = listOf("", "'", "2")
     val result = mutableListOf<String>()
-    var previousAxis = -1
+    var previousFace = ""
     repeat(25) {
-        val availableAxes = axes.indices.filter { it != previousAxis }
-        val axis = availableAxes.random()
-        val face = axes[axis].random()
-        previousAxis = axis
+        val face = faces.filter { it != previousFace }.random()
+        previousFace = face
         result += face + suffixes.random()
     }
     return result.joinToString(" ")
