@@ -128,7 +128,7 @@ private fun AJTimerApp() {
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                Box(Modifier.fillMaxSize().background((if (dark) Black else White).copy(alpha = 0.48f)))
+                Box(Modifier.fillMaxSize().background((if (dark) Black else White).copy(alpha = 0.18f)))
             }
             Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
@@ -187,7 +187,7 @@ private fun AJTimerApp() {
             }
             Spacer(Modifier.height(24.dp))
             Box(
-                Modifier.fillMaxWidth().weight(1f).background(bg, RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().weight(1f)
                     .clickable {
                         if (running) {
                             elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
@@ -217,19 +217,10 @@ private fun AJTimerApp() {
                     fontFamily = timerFont, textAlign = TextAlign.Center)
             }
             Text(
-                if (running) "TAP TO STOP" else "TAP TO START",
+                when { running -> "TAP TO STOP"; inspection -> "TAP TO START"; else -> "TAP TO INSPECT" },
                 color = Gray, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = {
-                    if (!running && !inspection) {
-                        inspectSeconds = 15
-                        startedAt = android.os.SystemClock.elapsedRealtime()
-                        inspection = true
-                    }
-                }, modifier = Modifier.weight(1f)) {
-                    Text("INSPECTION", maxLines = 1, softWrap = false, fontSize = 12.sp)
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 OutlinedButton(onClick = {
                     if (!running && !inspection) {
                         scrambleHistory = (listOf(scramble) + scrambleHistory).distinct().take(10)
@@ -237,7 +228,7 @@ private fun AJTimerApp() {
                         scramble = newScramble()
                         elapsed = 0L
                     }
-                }, modifier = Modifier.weight(1f)) {
+                }) {
                     Text("NEW SCRAMBLE", maxLines = 1, softWrap = false, fontSize = 12.sp)
                 }
             }
