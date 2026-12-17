@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import coil.ImageLoader
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
 import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +47,12 @@ class MainActivity : ComponentActivity() {
 private fun AJTimerApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("aj_timer", 0) }
+    val imageLoader = remember(context) {
+        ImageLoader.Builder(context).components {
+            if (android.os.Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory())
+            else add(GifDecoder.Factory())
+        }.build()
+    }
     var solves by remember {
         mutableStateOf(
             runCatching {
@@ -113,6 +122,7 @@ private fun AJTimerApp() {
             if (backgroundUri != null) {
                 AsyncImage(
                     model = backgroundUri,
+                    imageLoader = imageLoader,
                     contentDescription = "Custom photo or GIF background",
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
