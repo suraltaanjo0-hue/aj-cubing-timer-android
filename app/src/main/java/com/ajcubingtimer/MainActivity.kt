@@ -47,7 +47,7 @@ private fun AJTimerApp() {
                 val arr = JSONArray(prefs.getString("solves", "[]"))
                 List(arr.length()) { i ->
                     val o = arr.getJSONObject(i)
-                    Solve(o.getLong("ms"), o.getString("scramble"), o.getLong("date"))
+                    Solve(o.getLong("ms"), o.getString("scramble"), o.getLong("date"), o.optBoolean("plusTwo", false))
                 }
             }.getOrDefault(emptyList())
         )
@@ -149,6 +149,23 @@ private fun AJTimerApp() {
                     modifier = Modifier.weight(1f)) { Text("NEW SCRAMBLE") }
             }
             Spacer(Modifier.height(16.dp))
+            val validTimes = solves.filter { it.ms >= 0L }.map { effectiveMs(it) }
+            val bestSingle = validTimes.minOrNull()
+            val bestAo5 = bestRollingAverage(solves, 5)
+            val bestAo12 = bestRollingAverage(solves, 12)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCell("BEST", bestSingle?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+                StatCell("BEST AO5", bestAo5?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+                StatCell("BEST AO12", bestAo12?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+            val currentAo5 = rollingAverage(solves.take(5), 5)
+            val currentAo12 = rollingAverage(solves.take(12), 12)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCell("AO5", currentAo5?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+                StatCell("AO12", currentAo12?.let { formatTime(it) } ?: "--", fg, Gray, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("SOLVE HISTORY", color = fg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
@@ -158,14 +175,21 @@ private fun AJTimerApp() {
                 items(solves.take(30)) { solve ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (solve.ms < 0) "DNF" else formatTime(solve.ms),
-                            color = fg, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+                        Text(if (solve.ms < 0) "DNF" else formatTime(effectiveMs(solve)) + if (solve.plusTwo) " (+2)" else "",
+                            color = fg, fontFamily = FontFamily.Monospace, fontSize = 16.sp)
                         Spacer(Modifier.weight(1f))
+                        if (solve.ms >= 0L) {
+                            Text(if (solve.plusTwo) "UNDO +2" else "+2", color = fg, fontSize = 11.sp,
+                                modifier = Modifier.clickable {
+                                    solves = solves.map { if (it.date == solve.date) it.copy(plusTwo = !it.plusTwo) else it }
+                                    persistSolves(prefs, solves)
+                                }.padding(horizontal = 8.dp, vertical = 6.dp))
+                        }
                         Text("×", color = Gray, fontSize = 20.sp,
                             modifier = Modifier.clickable {
                                 solves = solves.filterNot { it.date == solve.date }
                                 persistSolves(prefs, solves)
-                            }.padding(horizontal = 12.dp))
+                            }.padding(horizontal = 8.dp))
                     }
                     HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
@@ -174,14 +198,39 @@ private fun AJTimerApp() {
     }
 }
 
-private data class Solve(val ms: Long, val scramble: String, val date: Long)
+private data class Solve(val ms: Long, val scramble: String, val date: Long, val plusTwo: Boolean = false)
 
 private fun persistSolves(prefs: android.content.SharedPreferences, solves: List<Solve>) {
     val arr = JSONArray()
     solves.forEach {
-        arr.put(JSONObject().put("ms", it.ms).put("scramble", it.scramble).put("date", it.date))
+        arr.put(JSONObject().put("ms", it.ms).put("scramble", it.scramble).put("date", it.date).put("plusTwo", it.plusTwo))
     }
     prefs.edit().putString("solves", arr.toString()).apply()
+}
+
+@Composable
+private fun StatCell(label: String, value: String, fg: Color, muted: Color, modifier: Modifier = Modifier) {
+    Column(modifier.background(if (fg == White) Color(0xFF171717) else Color(0xFFF2F2F2), RoundedCornerShape(10.dp)).padding(10.dp)) {
+        Text(label, color = muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = fg, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
+    }
+}
+
+private fun effectiveMs(solve: Solve): Long = solve.ms + if (solve.plusTwo && solve.ms >= 0L) 2000L else 0L
+
+private fun rollingAverage(items: List<Solve>, expected: Int): Long? {
+    if (items.size != expected) return null
+    val values = items.map { if (it.ms < 0L) Long.MAX_VALUE else effectiveMs(it) }.sorted()
+    val trimmed = values.drop(1).dropLast(1)
+    if (trimmed.any { it == Long.MAX_VALUE }) return null
+    return trimmed.sum() / trimmed.size
+}
+
+private fun bestRollingAverage(solves: List<Solve>, window: Int): Long? {
+    if (solves.size < window) return null
+    return (0..solves.size - window).mapNotNull { start ->
+        rollingAverage(solves.subList(start, start + window), window)
+    }.minOrNull()
 }
 
 private fun formatTime(ms: Long): String {
