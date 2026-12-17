@@ -2,6 +2,8 @@ package com.ajcubingtimer
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,17 @@ private fun AJTimerApp() {
     var inspectSeconds by remember { mutableIntStateOf(15) }
     var showSettings by remember { mutableStateOf(false) }
     var dark by remember { mutableStateOf(false) }
+    var backgroundUri by remember { mutableStateOf(prefs.getString("backgroundUri", null)) }
+    var fontChoice by remember { mutableIntStateOf(prefs.getInt("fontChoice", 0)) }
+    val fontFamilies = listOf(FontFamily.Monospace, FontFamily.SansSerif, FontFamily.Serif, FontFamily.Cursive, FontFamily.Default)
+    val timerFont = fontFamilies[fontChoice.coerceIn(fontFamilies.indices)]
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            backgroundUri = uri.toString()
+            prefs.edit().putString("backgroundUri", backgroundUri).apply()
+        }
+    }
     val bg = if (dark) Black else White
     val fg = if (dark) White else Black
 
@@ -95,8 +109,18 @@ private fun AJTimerApp() {
     }
 
     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-        Column(
-            Modifier.fillMaxSize().background(bg).padding(horizontal = 20.dp, vertical = 18.dp),
+        Box(Modifier.fillMaxSize().background(bg)) {
+            if (backgroundUri != null) {
+                AsyncImage(
+                    model = backgroundUri,
+                    contentDescription = "Custom photo or GIF background",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background((if (dark) Black else White).copy(alpha = 0.48f)))
+            }
+            Column(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -110,6 +134,28 @@ private fun AJTimerApp() {
                     Text("Dark background", color = fg)
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = dark, onCheckedChange = { dark = it })
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Background", color = fg)
+                    Spacer(Modifier.weight(1f))
+                    Text("CHOOSE PHOTO / GIF", color = fg, fontSize = 10.sp,
+                        modifier = Modifier.clickable { imagePicker.launch(arrayOf("image/*")) }.padding(8.dp))
+                    if (backgroundUri != null) {
+                        Text("CLEAR", color = fg, fontSize = 10.sp,
+                            modifier = Modifier.clickable {
+                                backgroundUri = null
+                                prefs.edit().remove("backgroundUri").apply()
+                            }.padding(8.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Timer font", color = fg)
+                    Spacer(Modifier.weight(1f))
+                    Text(listOf("Mono", "Sans", "Serif", "Cursive", "Default")[fontChoice], color = fg,
+                        modifier = Modifier.clickable {
+                            fontChoice = (fontChoice + 1) % fontFamilies.size
+                            prefs.edit().putInt("fontChoice", fontChoice).apply()
+                        }.padding(8.dp))
                 }
             }
             Spacer(Modifier.height(28.dp))
@@ -144,7 +190,7 @@ private fun AJTimerApp() {
                     else -> "0.00"
                 }
                 Text(display, color = fg, fontSize = 66.sp, fontWeight = FontWeight.Light,
-                    fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center)
+                    fontFamily = timerFont, textAlign = TextAlign.Center)
             }
             Text(
                 if (running) "TAP TO STOP" else "TAP TO START",
@@ -233,6 +279,7 @@ private fun AJTimerApp() {
                     HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
             }
+            }
         }
     }
 }
@@ -291,14 +338,19 @@ private fun formatTime(ms: Long): String {
 }
 
 private fun newScramble(): String {
-    val faces = listOf("R", "L", "U", "D", "F", "B")
+    val axes = listOf(
+        listOf("R", "L"),
+        listOf("U", "D"),
+        listOf("F", "B")
+    )
     val suffixes = listOf("", "'", "2")
     val result = mutableListOf<String>()
-    var previous = ""
-    repeat(20) {
-        var face: String
-        do { face = faces[Random.nextInt(faces.size)] } while (face == previous)
-        previous = face
+    var previousAxis = -1
+    repeat(25) {
+        val availableAxes = axes.indices.filter { it != previousAxis }
+        val axis = availableAxes.random()
+        val face = axes[axis].random()
+        previousAxis = axis
         result += face + suffixes.random()
     }
     return result.joinToString(" ")
