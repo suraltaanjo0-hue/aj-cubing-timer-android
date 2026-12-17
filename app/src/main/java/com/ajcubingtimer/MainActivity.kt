@@ -165,9 +165,9 @@ private fun AJTimerApp() {
                             modifier = Modifier.clickable {
                                 solves = solves.filterNot { it.date == solve.date }
                                 persistSolves(prefs, solves)
-                            }.padding(orizontal = 12.dp))
+                            }.padding(horizontal = 12.dp))
                     }
-                    HorizontalDivider((color = if (dark) Color.DarkGray else Color.LightGray)
+                    HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
             }
         }
