@@ -183,14 +183,13 @@ private fun AJTimerApp() {
             Text("3×3 SCRAMBLE", color = Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(scramble, color = fg, fontSize = 16.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
-            if (scrambleHistory.isNotEmpty()) {
-                Text("RECENT SCRAMBLES", color = Gray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Text(scrambleHistory.take(3).joinToString("\n"), color = fg.copy(alpha = 0.65f), fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 3)
-            }
             Spacer(Modifier.height(24.dp))
             Box(
                 Modifier.fillMaxWidth().weight(1f)
-                    .clickable {
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) {
                         if (running) {
                             elapsed = (android.os.SystemClock.elapsedRealtimeNanos() - startedAtNanos).coerceAtLeast(0L) / 1_000_000L
                             running = false
@@ -271,40 +270,43 @@ private fun AJTimerApp() {
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp)) {
                 items(visibleSolves.take(30)) { solve ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (solve.ms < 0) "DNF" else formatTime(effectiveMs(solve)) + if (solve.plusTwo) " (+2)" else "",
-                            color = fg, fontFamily = FontFamily.Monospace, fontSize = 16.sp)
-                        Spacer(Modifier.weight(1f))
-                        if (!showArchived && solve.ms >= 0L) {
-                            Text(if (solve.plusTwo) "UNDO +2" else "+2", color = fg, fontSize = 11.sp,
+                    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (solve.ms < 0) "DNF" else formatTime(effectiveMs(solve)) + if (solve.plusTwo) " (+2)" else "",
+                                color = fg, fontFamily = FontFamily.Monospace, fontSize = 16.sp)
+                            Spacer(Modifier.weight(1f))
+                            if (!showArchived && solve.ms >= 0L) {
+                                Text(if (solve.plusTwo) "UNDO +2" else "+2", color = fg, fontSize = 11.sp,
+                                    modifier = Modifier.clickable {
+                                        solves = solves.map { if (it.date == solve.date) it.copy(plusTwo = !it.plusTwo) else it }
+                                        persistSolves(prefs, solves)
+                                    }.padding(horizontal = 6.dp, vertical = 6.dp))
+                            }
+                            Text(if (showArchived) "RESTORE" else "ARCHIVE", color = fg, fontSize = 10.sp,
                                 modifier = Modifier.clickable {
-                                    solves = solves.map { if (it.date == solve.date) it.copy(plusTwo = !it.plusTwo) else it }
+                                    if (showArchived) {
+                                        archivedSolves = archivedSolves.filterNot { it.date == solve.date }
+                                        solves = listOf(solve) + solves
+                                    } else {
+                                        solves = solves.filterNot { it.date == solve.date }
+                                        archivedSolves = listOf(solve) + solves
+                                    }
                                     persistSolves(prefs, solves)
-                                }.padding(horizontal = 6.dp, vertical = 6.dp))
-                        }
-                        Text(if (showArchived) "RESTORE" else "ARCHIVE", color = fg, fontSize = 10.sp,
-                            modifier = Modifier.clickable {
-                                if (showArchived) {
-                                    archivedSolves = archivedSolves.filterNot { it.date == solve.date }
-                                    solves = listOf(solve) + solves
-                                } else {
-                                    solves = solves.filterNot { it.date == solve.date }
-                                    archivedSolves = listOf(solve) + archivedSolves
-                                }
-                                persistSolves(prefs, solves)
-                                persistArchivedSolves(prefs, archivedSolves)
-                            }.padding(horizontal = 6.dp, vertical = 6.dp))
-                        Text("×", color = Gray, fontSize = 20.sp,
-                            modifier = Modifier.clickable {
-                                if (showArchived) {
-                                    archivedSolves = archivedSolves.filterNot { it.date == solve.date }
                                     persistArchivedSolves(prefs, archivedSolves)
-                                } else {
-                                    solves = solves.filterNot { it.date == solve.date }
-                                    persistSolves(prefs, solves)
-                                }
-                            }.padding(horizontal = 6.dp))
+                                }.padding(horizontal = 6.dp, vertical = 6.dp))
+                            Text("×", color = Gray, fontSize = 20.sp,
+                                modifier = Modifier.clickable {
+                                    if (showArchived) {
+                                        archivedSolves = archivedSolves.filterNot { it.date == solve.date }
+                                        persistArchivedSolves(prefs, archivedSolves)
+                                    } else {
+                                        solves = solves.filterNot { it.date == solve.date }
+                                        persistSolves(prefs, solves)
+                                    }
+                                }.padding(horizontal = 6.dp))
+                        }
+                        Text("SCRAMBLE: " + solve.scramble, color = Gray, fontSize = 10.sp,
+                            lineHeight = 14.sp, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
                     }
                     HorizontalDivider(color = if (dark) Color.DarkGray else Color.LightGray)
                 }
