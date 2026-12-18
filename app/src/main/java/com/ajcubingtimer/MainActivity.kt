@@ -101,9 +101,9 @@ private fun AJTimerApp() {
 
     LaunchedEffect(running, inspection) {
         while (running || inspection) {
-            withFrameNanos {
-                val nowNanos = android.os.SystemClock.elapsedRealtimeNanos()
-                val elapsedNanos = (nowNanos - startedAtNanos).coerceAtLeast(0L)
+            withFrameNanos { frameTimeNanos ->
+                // Use the frame clock timestamp so the display updates in sync with rendered frames.
+                val elapsedNanos = (frameTimeNanos - startedAtNanos).coerceAtLeast(0L)
                 if (running) elapsed = elapsedNanos / 1_000_000L
                 if (inspection) {
                     val left = 15 - (elapsedNanos / 1_000_000_000L).toInt()
@@ -137,7 +137,7 @@ private fun AJTimerApp() {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("◇  AJ CUBING TIMER", color = fg, fontWeight = FontWeight.Bold, fontSize = 23.sp)
+                Text("◇  AJ CUBING TIMER", color = fg, fontWeight = FontWeight.Bold, fontSize = 29.sp, lineHeight = 34.sp)
                 Spacer(Modifier.weight(1f))
                 Text("SETTINGS", color = fg, fontSize = 11.sp,
                     modifier = Modifier.clickable { showSettings = !showSettings }.padding(8.dp))
