@@ -289,7 +289,7 @@ private fun AJTimerApp() {
                                         solves = listOf(solve) + solves
                                     } else {
                                         solves = solves.filterNot { it.date == solve.date }
-                                        archivedSolves = listOf(solve) + solves
+                                        archivedSolves = listOf(solve) + archivedSolves
                                     }
                                     persistSolves(prefs, solves)
                                     persistArchivedSolves(prefs, archivedSolves)
